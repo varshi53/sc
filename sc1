@@ -1,0 +1,261 @@
+EXP 1:BASIC FAN CONTROL SYSTEM 
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+# Ranges
+T = np.arange(0, 41, 1)
+F = np.arange(0, 101, 1)
+
+# Temperature membership
+cold = lambda x: np.clip((20 - x) / 20, 0, 1)
+warm = lambda x: np.clip(np.minimum((x - 15) / 10, (35 - x) / 10), 0, 1)
+hot = lambda x: np.clip((x - 30) / 10, 0, 1)
+
+# Fan speed membership
+slow = lambda x: np.clip((50 - x) / 50, 0, 1)
+medium = lambda x: np.clip(np.minimum((x - 25) / 25, (75 - x) / 25), 0, 1)
+fast = lambda x: np.clip((x - 50) / 50, 0, 1)
+
+# Fuzzy rule
+def fan_speed(t):
+    c, w, h = cold(t), warm(t), hot(t)
+    return (c*20 + w*50 + h*90) / (c + w + h)
+
+# Example input
+temp = 28
+print(f"\nTemperature: {temp}°C")
+print(f"Calculated fan speed: {fan_speed(temp):.2f}%")
+
+# Plot Temperature MFs
+plt.figure(figsize=(7,4))
+plt.plot(T, cold(T), label='Cold')
+plt.plot(T, warm(T), label='Warm')
+plt.plot(T, hot(T), label='Hot')
+plt.xlabel('Temperature (°C)'); plt.ylabel('Membership')
+plt.title('Temperature Membership Functions')
+plt.legend(); plt.grid(True); plt.show()
+
+# Plot Fan Speed MFs
+plt.figure(figsize=(7,4))
+plt.plot(F, slow(F), label='Slow')
+plt.plot(F, medium(F), label='Medium')
+plt.plot(F, fast(F), label='Fast')
+plt.xlabel('Fan Speed (%)'); plt.ylabel('Membership')
+plt.title('Fan Speed Membership Functions')
+plt.legend(); plt.grid(True); plt.show()
+
+
+......................................................................
+EXP 2:Discrete Perceptron
+
+
+import numpy as np
+class DiscretePreceptron:
+    def __init__(self,input_size):
+        self.w=np.zeros(input_size)
+        self.b=0
+    def predict(self,x):
+        return 1 if np.dot(self.w,x)+self.b>0 else 0
+    def train(self,X,y,lr=0.1,epochs=100):
+        for _ in range(epochs):
+            for xi,yi in zip(X,y):
+                err=yi-self.predict(xi)
+                self.w+=lr*err*xi
+                self.b+=lr*err
+X=np.array([[2,3],[3,2],[1,1],[5,7],[6,8],[7,6]])
+y=np.array([0,0,0,1,1,1])
+
+p=DiscretePreceptron(2)
+p.train(X,y)
+
+for d in np.array([[4,5],[2,2]]):
+    print(f"{d} belongs to {p.predict(d)}")  
+              
+                
+...........................................................................
+EXP 3:Implementation of XOR Problem using Backpropagation Algorithm
+
+
+import numpy as np
+sigmoid=lambda x: 1/(1+np.exp(-x))
+dsigmoid=lambda x:x*(1-x)
+
+X=np.array([[0,0],[0,1],[1,0],[1,1]])
+y=np.array([[0],[1],[1],[0]])
+
+np.random.seed(42)
+w1=np.random.rand(2,2)
+w2=np.random.rand(2,1)
+lr,epochs=0.1,10000
+
+for _ in range(epochs):
+    h=sigmoid(X @ w1)
+    o=sigmoid(h @ w2)
+    e=y-o
+    w2+=h.T @(e*dsigmoid(o))*lr
+    w1+=X.T @((e*dsigmoid(o)) @ w2.T*dsigmoid(h))*lr 
+    
+for d in X:
+    h=sigmoid(d@w1)
+    o=sigmoid(h@w2)
+    print(f"Input:{d} => Predicted Output:{np.round(o[0],3)}")
+    
+...........................................................................
+EXP 4:       
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+np.random.seed(42)
+data = np.random.rand(100, 2)
+grid = (10, 10)
+lr, epochs = 0.2, 100
+W = np.random.rand(*grid, 2)
+
+for e in range(epochs):
+    for v in data:
+        d = np.linalg.norm(W - v, axis=-1)
+        bmu = np.unravel_index(np.argmin(d), d.shape)
+        for i in range(grid[0]):
+            for j in range(grid[1]):
+                dist = np.linalg.norm([i - bmu[0], j - bmu[1]])
+                influence = np.exp(-dist**2 / (2 * (e + 1)**2))
+                W[i, j] += influence * lr * (v - W[i, j])
+
+cluster_map = np.array([[np.argmin(np.linalg.norm(data - W[i, j], axis=1))
+                         for j in range(grid[1])] for i in range(grid[0])])
+
+plt.figure(figsize=(6, 6))
+plt.pcolormesh(cluster_map, cmap='viridis', shading='auto')
+plt.scatter(data[:, 0]*grid[0], data[:, 1]*grid[1], c='red', s=12)
+plt.title('Self-Organizing Map')
+plt.show()
+
+..........................................................................
+ EXP 5:
+
+
+
+import random, matplotlib.pyplot as plt
+
+f = lambda x: -x**2 + 6*x + 9  # Fitness function
+
+def GA(gen=50, size=100, lb=-10, ub=10, cr=0.7, mr=0.01):
+    pop = [random.uniform(lb, ub) for _ in range(size)]
+    hist = []
+    for g in range(gen):
+        fit = [max(f(x), 1e-4) for x in pop]  # ensure positive fitness
+        new = []
+        for _ in range(size // 2):
+            p1, p2 = random.choices(pop, weights=fit, k=2)
+            if random.random() < cr:
+                c1 = c2 = (p1 + p2) / 2
+            else:
+                c1, c2 = p1, p2
+            if random.random() < mr: c1 += random.uniform(-1, 1)
+            if random.random() < mr: c2 += random.uniform(-1, 1)
+            new += [c1, c2]
+        pop = new[:size]
+        best = max(pop, key=f)
+        hist.append(f(best))
+        print(f"Gen {g+1}: Best={round(best,4)}, Fit={round(f(best),4)}")
+    return best, hist
+
+best, hist = GA()
+print(f"\nBest: x={round(best,4)}, Fitness={round(f(best),4)}")
+plt.plot(hist, 'b-o')
+plt.title('GA Fitness Over Generations')
+plt.xlabel('Generation'); plt.ylabel('Best Fitness')
+plt.grid(); plt.show()
+....................................................................
+EXp 6:
+
+
+import random, math, matplotlib.pyplot as plt
+def f(x, y): 
+    return math.sin(x) + math.sin(y)
+
+def init_pop(n, lb, ub): 
+    return [(random.uniform(lb, ub), random.uniform(lb, ub)) for _ in range(n)]
+
+def select(pop): 
+    fit = [f(x, y) for x, y in pop]
+    total = sum(fit)
+    return random.choices(pop, weights=[v/total for v in fit], k=2)
+
+def cross(p1, p2): 
+    return (p1[0], p2[1]), (p2[0], p1[1])
+
+def mutate(ind, p=0.05): 
+    x, y = ind
+    if random.random() < p: x += random.uniform(-0.1, 0.1)
+    if random.random() < p: y += random.uniform(-0.1, 0.1)
+    return x, y
+
+def GA(gens, size, lb, ub):
+    pop = init_pop(size, lb, ub)
+    best_fit = []
+    for _ in range(gens):
+        new = []
+        while len(new) < size:
+            p1, p2 = select(pop)
+            c1, c2 = cross(p1, p2)
+            new += [mutate(c1), mutate(c2)]
+        pop = new[:size]
+        best = max(pop, key=lambda i: f(*i))
+        best_fit.append(f(*best))
+        print(f"Gen {_+1}: Best {best}, Fit={round(f(*best),4)}")
+    return best, best_fit
+gens, size = 50, 100
+best, hist = GA(gens, size, -2*math.pi, 2*math.pi)
+print(f"\nBest: {best}, Fitness={round(f(*best),4)}")
+
+plt.plot(hist, 'bo-')
+plt.title("GA on f(x,y)=sin(x)+sin(y)")
+plt.xlabel("Generation"); plt.ylabel("Best Fitness"); plt.grid(); plt.show()
+............................................................................................................................
+EXP 7:
+
+
+import random, math
+
+def f(x, y, z):
+    return -(x**2 + y**2 + z**2) + 10*(math.cos(2*math.pi*x) + math.cos(2*math.pi*y) + math.cos(2*math.pi*z))
+
+def init_pop(n, lb, ub):
+    return [(random.uniform(lb, ub), random.uniform(lb, ub), random.uniform(lb, ub)) for _ in range(n)]
+
+def select(pop):
+    fit = [f(*ind) for ind in pop]   # unpack tuple here
+    total = sum(fit)
+    return random.choices(pop, weights=[v/total for v in fit], k=2)
+
+def cross(p1, p2, p=0.7):
+    if random.random() < p:
+        a, b = random.random(), random.random()
+        return tuple(a*p1[i] + (1-a)*p2[i] for i in range(3)), tuple(b*p1[i] + (1-b)*p2[i] for i in range(3))
+    return p1, p2
+
+def mutate(ind, p=0.01):
+    return tuple(x + random.uniform(-0.1,0.1) if random.random()<p else x for x in ind)
+
+def GA(gens, size, lb, ub):
+    pop = init_pop(size, lb, ub)
+    for g in range(gens):
+        new = []
+        while len(new) < size:
+            p1, p2 = select(pop)
+            c1, c2 = cross(p1, p2)
+            new += [mutate(c1), mutate(c2)]
+        pop = new[:size]
+        best = max(pop, key=lambda ind: f(*ind))   # unpack tuple here
+        print(f"Gen {g+1}: Best={best}, Fitness={round(f(*best),4)}")
+    return max(pop, key=lambda ind: f(*ind))       # unpack tuple here
+
+best = GA(50, 100, -1, 1)
+print(f"\nBest solution: {best}, Fitness={round(f(*best),4)}")
+
+......................................................................................................................................................
+
